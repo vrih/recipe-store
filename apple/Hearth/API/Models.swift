@@ -38,11 +38,18 @@ struct Ingredient: Codable, Hashable {
     var progressKey: String { "ingredient:\(key)" }
 }
 
+/// A duration the server spotted in a step ("simmer 20 minutes").
+struct DetectedTime: Codable, Hashable {
+    let label: String
+    let seconds: Int
+}
+
 /// One method step or a section header.
 struct Step: Codable, Hashable {
     let type: String
     let key: String
     let text: String
+    let timers: [DetectedTime]
     var isHeader: Bool { type == "header" }
     var progressKey: String { "step:\(key)" }
 }
@@ -66,6 +73,8 @@ struct RecipeDetail: Codable, Identifiable {
     let images: [RecipeImage]
     let ingredients: [Ingredient]
     let steps: [Step]
+    let ingredientsText: String
+    let instructionsText: String
     /// Completed cook-mode items as `kind:key`.
     var done: [String]
     var playlistIds: [Int]
@@ -142,4 +151,50 @@ struct RecipeQuery: Hashable {
     var favorite = false
     var wantToCook = false
     var sort: SortOrder = .created
+}
+
+struct TimerFavorite: Codable, Identifiable, Hashable {
+    let id: Int
+    let label: String
+    let seconds: Int
+}
+
+struct TimerFavoriteList: Codable { let favorites: [TimerFavorite] }
+struct CreatedTimerFavorite: Codable { let favorite: TimerFavorite }
+
+/// Everything the editor sends when saving or creating a recipe.
+struct RecipeDraft: Codable, Equatable {
+    var title = ""
+    var text = ""
+    var yield = ""
+    var prepTime = ""
+    var cookTime = ""
+    var totalTime = ""
+    var ingredients = ""
+    var instructions = ""
+    var notes = ""
+    var nutrition = ""
+    var link = ""
+    var favorite = false
+    var wantToCook = false
+    var tags: [String] = []
+}
+
+extension RecipeDraft {
+    init(_ r: RecipeDetail) {
+        self.init(
+            title: r.title, text: r.text, yield: r.yield,
+            prepTime: r.prepTime, cookTime: r.cookTime, totalTime: r.totalTime,
+            ingredients: r.ingredientsText, instructions: r.instructionsText,
+            notes: r.notes, nutrition: r.nutrition, link: r.link,
+            favorite: r.favorite, wantToCook: r.wantToCook, tags: r.tags
+        )
+    }
+}
+
+struct SavedVersion: Codable { let version: Int }
+struct CreatedRecipe: Codable { let eid: String }
+struct ImageList: Codable {
+    struct Item: Codable, Hashable { let position: Int; let url: String }
+    let images: [Item]
 }

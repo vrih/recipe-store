@@ -37,6 +37,11 @@ struct CookView: View {
                     Button("Close", systemImage: "xmark") { dismiss() }
                 }
                 #endif
+                if let recipe {
+                    ToolbarItem(placement: .primaryAction) {
+                        QuickTimersMenu(recipeEid: recipe.eid, recipeTitle: recipe.title)
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Menu("More", systemImage: "ellipsis.circle") {
                         Button("Reset Ticks", systemImage: "arrow.counterclockwise") { reset() }
@@ -50,6 +55,7 @@ struct CookView: View {
                 Text("This removes it from Cooking Now and clears your ticks.")
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { TimerStrip() }
         .task { await load() }
         #if os(iOS)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
@@ -89,6 +95,8 @@ struct CookView: View {
                 } else {
                     CheckRow(isDone: done.contains(item.progressKey)) {
                         Text(AttributedString.recipe(item.text))
+                    } accessory: {
+                        EmptyView()
                     } toggle: {
                         toggle(kind: "ingredient", key: item.key, progressKey: item.progressKey)
                     }
@@ -106,6 +114,16 @@ struct CookView: View {
                 } else {
                     CheckRow(isDone: done.contains(entry.step.progressKey), number: entry.number) {
                         Text(AttributedString.recipe(entry.step.text))
+                    } accessory: {
+                        if !entry.step.timers.isEmpty {
+                            HStack {
+                                ForEach(Array(entry.step.timers.enumerated()), id: \.offset) { i, time in
+                                    // A step with two durations gets a timer for each.
+                                    TimerChip(time: time, stepKey: i == 0 ? entry.step.key : "\(entry.step.key)#\(i)",
+                                              recipeEid: recipe.eid, recipeTitle: recipe.title)
+                                }
+                            }
+                        }
                     } toggle: {
                         toggle(kind: "step", key: entry.step.key, progressKey: entry.step.progressKey)
                     }
@@ -159,33 +177,43 @@ struct CookView: View {
     }
 }
 
-private struct CheckRow<Label: View>: View {
+private struct CheckRow<Label: View, Accessory: View>: View {
     let isDone: Bool
     var number: Int?
     @ViewBuilder let label: Label
+    @ViewBuilder let accessory: Accessory
     let toggle: () -> Void
 
     var body: some View {
-        Button(action: toggle) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                if let number {
-                    Text("\(number)")
-                        .font(.title3.bold().monospacedDigit())
-                        .foregroundStyle(isDone ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.tint))
-                        .frame(minWidth: 26, alignment: .trailing)
-                } else {
-                    Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(isDone ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.tint))
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Button(action: toggle) {
+                Group {
+                    if let number {
+                        Text("\(number)")
+                            .font(.title3.bold().monospacedDigit())
+                            .frame(minWidth: 26, alignment: .trailing)
+                    } else {
+                        Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+                    }
                 }
-                label
-                    .strikethrough(isDone)
-                    .foregroundStyle(isDone ? .secondary : .primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .multilineTextAlignment(.leading)
+                .foregroundStyle(isDone ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.tint))
             }
-            .contentShape(.rect)
-            .padding(.vertical, 4)
+            .buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 8) {
+                // The text toggles too; timer chips sit below so they don't.
+                Button(action: toggle) {
+                    label
+                        .strikethrough(isDone)
+                        .foregroundStyle(isDone ? .secondary : .primary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .multilineTextAlignment(.leading)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                accessory
+            }
         }
-        .buttonStyle(.plain)
+        .padding(.vertical, 4)
     }
 }

@@ -4,6 +4,11 @@ enum APIError: LocalizedError {
     case badStatus(Int, String)
     case notHTTP
 
+    /// The recipe changed on the server since the editor loaded it.
+    var isConflict: Bool {
+        if case .badStatus(409, _) = self { true } else { false }
+    }
+
     var errorDescription: String? {
         switch self {
         case .badStatus(let code, let message):
@@ -13,6 +18,9 @@ enum APIError: LocalizedError {
         }
     }
 }
+
+/// SvelteKit error bodies look like { message }.
+private struct ErrorBody: Decodable { let message: String? }
 
 /// Thin async client for the Hearth server's JSON API.
 struct APIClient {
@@ -39,7 +47,7 @@ struct APIClient {
         guard let http = response as? HTTPURLResponse else { throw APIError.notHTTP }
         guard (200..<300).contains(http.statusCode) else {
             // SvelteKit errors come back as { message }.
-            let message = (try? JSONDecoder().decode([String: String].self, from: data))?["message"] ?? ""
+            let message = (try? JSONDecoder().decode(ErrorBody.self, from: data))?.message ?? ""
             throw APIError.badStatus(http.statusCode, message)
         }
         return try Self.decoder.decode(T.self, from: data)
@@ -56,6 +64,15 @@ struct APIClient {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try Self.encoder.encode(body)
         }
+        return try await perform(request)
+    }
+
+    /// Upload raw bytes (e.g. a JPEG) as the request body.
+    func upload<T: Decodable>(_ path: String, data: Data, contentType: String) async throws -> T {
+        var request = URLRequest(url: url(path))
+        request.httpMethod = "POST"
+        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        request.httpBody = data
         return try await perform(request)
     }
 
@@ -131,4 +148,47 @@ struct APIClient {
         struct Body: Encodable { let order: [String] }
         let _: OK = try await send("PUT", "api/playlists/\(id)/recipes", body: Body(order: order))
     }
+
+    // Editing
+    func createRecipe(_ draft: RecipeDraft) async throws -> String {
+        (try await send("POST", "api/recipes", body: draft) as CreatedRecipe).eid
+    }
+
+    /// Save the recipe; throws an `APIError` with `isConflict` if `version` is stale.
+    func updateRecipe(_ eid: String, draft: RecipeDraft, version: Int) async throws -> Int {
+        struct Body: Encodable {
+            let draft: RecipeDraft
+            let version: Int
+            func encode(to encoder: any Encoder) throws {
+                try draft.encode(to: encoder)
+                var c = encoder.container(keyedBy: K.self)
+                try c.encode(version, forKey: .version)
+            }
+            enum K: String, CodingKey { case version }
+        }
+        return (try await send("PUT", "api/recipes/\(eid)", body: Body(draft: draft, version: version)) as SavedVersion).version
+    }
+
+    func deleteRecipe(_ eid: String) async throws { let _: OK = try await send("DELETE", "api/recipes/\(eid)") }
+
+    func uploadImage(_ eid: String, jpeg: Data) async throws -> [ImageList.Item] {
+        (try await upload("api/recipes/\(eid)/images", data: jpeg, contentType: "image/jpeg") as ImageList).images
+    }
+
+    func deleteImage(_ eid: String, position: Int) async throws -> [ImageList.Item] {
+        struct Body: Encodable { let position: Int }
+        return (try await send("DELETE", "api/recipes/\(eid)/images", body: Body(position: position)) as ImageList).images
+    }
+
+    // Timer favourites (shared across devices)
+    func timerFavorites() async throws -> [TimerFavorite] {
+        (try await get("api/timers/favorites") as TimerFavoriteList).favorites
+    }
+
+    func addTimerFavorite(label: String, seconds: Int) async throws -> TimerFavorite {
+        struct Body: Encodable { let label: String; let seconds: Int }
+        return (try await send("POST", "api/timers/favorites", body: Body(label: label, seconds: seconds)) as CreatedTimerFavorite).favorite
+    }
+
+    func deleteTimerFavorite(_ id: Int) async throws { let _: OK = try await send("DELETE", "api/timers/favorites/\(id)") }
 }

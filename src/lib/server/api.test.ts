@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 import { runMigrations } from './migrate.js';
-import { recipeDetail, setRecipeFlags, recipeIdFromEid } from './api.js';
+import { recipeDetail, setRecipeFlags, recipeIdFromEid, recipeInputFromJson } from './api.js';
 import { setProgress } from './progress.js';
 import { encodeId } from '../ids.js';
 
@@ -25,6 +25,8 @@ describe('native API helpers', () => {
 		expect(d.steps.filter((s) => s.type === 'step')).toHaveLength(2);
 		expect(d.images).toEqual([{ url: '/api/images/ab/0.jpg', thumb: '/api/images/ab/0_thumb.webp' }]);
 		expect(d.done).toEqual([]);
+		expect(d.steps.map((s) => s.timers)).toEqual([[], [{ label: '20 min', seconds: 1200 }]]);
+		expect(d.ingredientsText).toBe('# Base\n1 onion\n2 carrots');
 
 		setProgress(db, 'example.com/soup', 'ingredient', d.ingredients[1].key, true);
 		expect(recipeDetail(db, 'example.com/soup')!.done).toEqual([`ingredient:${d.ingredients[1].key}`]);
@@ -42,5 +44,24 @@ describe('native API helpers', () => {
 		expect(recipeIdFromEid(db, encodeId('example.com/soup'))).toBe('example.com/soup');
 		expect(() => recipeIdFromEid(db, encodeId('nope'))).toThrow();
 		expect(() => recipeIdFromEid(db, '!!!')).toThrow();
+	});
+
+	it('validates JSON recipe input', () => {
+		expect(recipeInputFromJson(null)).toBeNull();
+		expect(recipeInputFromJson({ title: '   ' })).toBeNull();
+		const input = recipeInputFromJson({
+			title: ' Stew ',
+			ingredients: '1 leek',
+			favorite: true,
+			wantToCook: 'yes',
+			tags: [' Winter ', '', 3, 'Soup'],
+			yield: 4
+		})!;
+		expect(input.title).toBe('Stew');
+		expect(input.ingredients).toBe('1 leek');
+		expect(input.favorite).toBe(true);
+		expect(input.wantToCook).toBe(false);
+		expect(input.tags).toEqual(['Winter', 'Soup']);
+		expect(input.yield).toBe('');
 	});
 });

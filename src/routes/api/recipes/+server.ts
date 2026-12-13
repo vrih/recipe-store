@@ -1,8 +1,10 @@
-import { json } from '@sveltejs/kit';
+import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import db from '$lib/server/db';
 import { searchRecipeCards, type SortKey } from '$lib/server/recipes';
-import { cardJson } from '$lib/server/api';
+import { cardJson, recipeInputFromJson } from '$lib/server/api';
+import { createRecipe } from '$lib/server/edit';
+import { encodeId } from '$lib/ids';
 
 const SORTS: SortKey[] = ['created', 'updated', 'title'];
 const DEFAULT_LIMIT = 60;
@@ -38,4 +40,11 @@ export const GET: RequestHandler = ({ url }) => {
 		recipes: rows.slice(0, limit).map(cardJson),
 		nextOffset: hasMore ? offset + limit : null
 	});
+};
+
+/** Create a recipe. Body: recipe fields as JSON (title required). Returns { eid }. */
+export const POST: RequestHandler = async ({ request }) => {
+	const input = recipeInputFromJson(await request.json().catch(() => null));
+	if (!input) throw error(400, 'Title is required');
+	return json({ eid: encodeId(createRecipe(db, input)) }, { status: 201 });
 };

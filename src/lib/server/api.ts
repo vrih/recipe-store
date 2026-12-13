@@ -10,6 +10,8 @@ import { parseIngredients, parseInstructions } from './parse.js';
 import { getProgress } from './progress.js';
 import { playlistIdsForRecipe } from './playlists.js';
 import { thumbPathFor } from './images.js';
+import type { RecipeInput } from './edit.js';
+import { detectTimes } from '../times.js';
 import { decodeId, encodeId } from '../ids.js';
 import { imageUrl } from '../paths.js';
 
@@ -61,7 +63,11 @@ export interface RecipeDetailJson {
 	tags: string[];
 	images: { url: string; thumb: string }[];
 	ingredients: { type: 'header' | 'item'; key: string; text: string }[];
-	steps: { type: 'header' | 'step'; key: string; text: string }[];
+	/** Each step carries the durations detected in it, for one-tap timers. */
+	steps: { type: 'header' | 'step'; key: string; text: string; timers: { label: string; seconds: number }[] }[];
+	/** Raw fields, for the editor. */
+	ingredientsText: string;
+	instructionsText: string;
 	/** Completed cook-mode items as `${kind}:${key}`. */
 	done: string[];
 	playlistIds: number[];
@@ -89,7 +95,14 @@ export function recipeDetail(db: Database.Database, id: string): RecipeDetailJso
 		tags: getRecipeTags(db, id),
 		images: getRecipeImages(db, id).map((p) => ({ url: imageUrl(p), thumb: imageUrl(thumbPathFor(p)) })),
 		ingredients: parseIngredients(r.ingredients).map(({ type, key, text }) => ({ type, key, text })),
-		steps: parseInstructions(r.instructions).map(({ type, key, text }) => ({ type, key, text })),
+		steps: parseInstructions(r.instructions).map(({ type, key, text }) => ({
+			type,
+			key,
+			text,
+			timers: type === 'step' ? detectTimes(text).map(({ label, seconds }) => ({ label, seconds })) : []
+		})),
+		ingredientsText: r.ingredients,
+		instructionsText: r.instructions,
 		done: getProgress(db, id),
 		playlistIds: playlistIdsForRecipe(db, id)
 	};
@@ -122,4 +135,33 @@ export function setRecipeFlags(
 		| { favorite: number; want_to_cook: number }
 		| undefined;
 	return row ? { favorite: !!row.favorite, wantToCook: !!row.want_to_cook } : null;
+}
+
+/**
+ * Validate a JSON recipe body from the native client into a RecipeInput.
+ * Returns null when the body isn't an object or the title is blank.
+ */
+export function recipeInputFromJson(body: unknown): RecipeInput | null {
+	if (!body || typeof body !== 'object') return null;
+	const b = body as Record<string, unknown>;
+	const str = (k: string) => (typeof b[k] === 'string' ? (b[k] as string) : '');
+	const input: RecipeInput = {
+		title: str('title').trim(),
+		text: str('text'),
+		yield: str('yield').trim(),
+		prepTime: str('prepTime').trim(),
+		cookTime: str('cookTime').trim(),
+		totalTime: str('totalTime').trim(),
+		ingredients: str('ingredients'),
+		instructions: str('instructions'),
+		notes: str('notes'),
+		nutrition: str('nutrition'),
+		link: str('link').trim(),
+		favorite: b.favorite === true,
+		wantToCook: b.wantToCook === true,
+		tags: Array.isArray(b.tags)
+			? b.tags.filter((t): t is string => typeof t === 'string').map((t) => t.trim()).filter(Boolean)
+			: []
+	};
+	return input.title ? input : null;
 }

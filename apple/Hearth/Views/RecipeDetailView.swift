@@ -6,8 +6,11 @@ struct RecipeDetailView: View {
     @Environment(\.openWindow) private var openWindow
     #endif
     let eid: String
+    /// Called after the recipe is deleted from the editor.
+    var onDeleted: () -> Void = {}
 
     @State private var recipe: RecipeDetail?
+    @State private var editing = false
     @State private var error: String?
     @State private var width: CGFloat = 0
     @State private var cooking = false
@@ -29,6 +32,12 @@ struct RecipeDetailView: View {
             }
         }
         .task { await load() }
+        .onChange(of: model.changeToken) { Task { await load() } }
+        .sheet(isPresented: $editing) {
+            if let recipe {
+                RecipeEditorView(mode: .edit(recipe), onSaved: { _ in Task { await load() } }, onDeleted: onDeleted)
+            }
+        }
         #if os(iOS)
         .fullScreenCover(isPresented: $cooking, onDismiss: { Task { await load() } }) {
             CookView(eid: eid)
@@ -103,6 +112,8 @@ struct RecipeDetailView: View {
                 Label("Want to Cook", systemImage: recipe.wantToCook ? "bookmark.fill" : "bookmark")
             }
             PlaylistMenu(eid: recipe.eid, memberOf: recipe.playlistIds) { await load() }
+            Button("Edit", systemImage: "pencil") { editing = true }
+                .keyboardShortcut("e", modifiers: .command)
         }
         ToolbarItem(placement: .primaryAction) {
             Button {

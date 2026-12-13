@@ -21,7 +21,7 @@ struct RootView: View {
                 content
             } detail: {
                 if let recipe {
-                    RecipeDetailView(eid: recipe)
+                    RecipeDetailView(eid: recipe, onDeleted: { self.recipe = nil })
                         .id(recipe)
                 } else {
                     ContentUnavailableView("Pick a recipe", systemImage: "fork.knife")
@@ -29,6 +29,7 @@ struct RootView: View {
             }
             .task(id: model.serverURL) { await model.refreshSidebar() }
             .onChange(of: sidebar) { recipe = nil }
+            .safeAreaInset(edge: .bottom, spacing: 0) { TimerStrip() }
         }
     }
 

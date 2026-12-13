@@ -12,6 +12,7 @@ struct RecipeListView: View {
     @State private var nextOffset: Int?
     @State private var loading = false
     @State private var error: String?
+    @State private var creating = false
 
     private var query: RecipeQuery {
         var q = base
@@ -38,6 +39,10 @@ struct RecipeListView: View {
         .searchable(text: $search, prompt: "Search recipes")
         .toolbar {
             ToolbarItem {
+                Button("New Recipe", systemImage: "plus") { creating = true }
+                    .keyboardShortcut("n", modifiers: .command)
+            }
+            ToolbarItem {
                 Menu("Sort", systemImage: "arrow.up.arrow.down") {
                     Picker("Sort", selection: $sort) {
                         ForEach(SortOrder.allCases) { Text($0.label).tag($0) }
@@ -54,6 +59,9 @@ struct RecipeListView: View {
         }
         .onChange(of: model.changeToken) { Task { await reload() } }
         .refreshable { await reload() }
+        .sheet(isPresented: $creating) {
+            RecipeEditorView(mode: .create, onSaved: { eid in selection = eid })
+        }
     }
 
     @ViewBuilder private var overlay: some View {

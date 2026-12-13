@@ -1,18 +1,23 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct HearthApp: App {
     @State private var model = AppModel()
+    @State private var timers = TimerStore()
+    private let notificationDelegate = NotificationDelegate()
 
     init() {
         // Images are served immutable; a generous cache makes browsing snappy.
         URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 512 << 20)
+        UNUserNotificationCenter.current().delegate = notificationDelegate
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(model)
+                .environment(timers)
         }
 
         #if os(macOS)
@@ -21,6 +26,7 @@ struct HearthApp: App {
             if let eid {
                 CookView(eid: eid)
                     .environment(model)
+                .environment(timers)
             }
         }
         .defaultSize(width: 1000, height: 760)
@@ -28,6 +34,7 @@ struct HearthApp: App {
         Settings {
             SettingsView()
                 .environment(model)
+                .environment(timers)
                 .frame(width: 460)
         }
         #endif

@@ -17,8 +17,10 @@ The app talks to the server's JSON API under `/api`. Plain HTTP is allowed (see 
 - Recipe detail with images, times, tags, ingredients, method, notes and source link.
 - Favourite / Want to Cook toggles and adding recipes to playlists.
 - Cook mode: tap to strike items through, with progress synced to the server, and the screen kept awake on iOS. On the Mac it opens in its own window.
+- Timers: durations in a step ("simmer 20 minutes") become one-tap timer chips, as on the web, plus the shared quick timers and custom timers. Each running timer schedules a local notification, so it alerts even when Hearth is in the background. Timers live on the device, as they do in the browser.
+- Editing: edit every field, tags (with suggestions from your library), and images (added from Photos, saved straight away). New recipes are created with ⌘N or the + button, and recipes can be deleted. Saves are version-checked, so two people editing at once can't silently overwrite each other.
 - Playlists: create, rename, delete, reorder and remove.
 
 ## Not yet
 
-Timers, ingredient scaling, editing, imports and image upload. Those are still web-only.
+Ingredient scaling, image reordering, Claude tag suggestions and clean-up, and imports. Those are still web-only.
