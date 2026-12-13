@@ -24,3 +24,8 @@ vite.config.ts.timestamp-*
 
 # Local data directory (SQLite DB + images)
 /data/
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
