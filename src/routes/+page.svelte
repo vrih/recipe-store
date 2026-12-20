@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { relativeDay } from '$lib/relativeDay';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -59,6 +60,8 @@
 				<option value="created" selected={data.filters.sort === 'created'}>Newest</option>
 				<option value="updated" selected={data.filters.sort === 'updated'}>Updated</option>
 				<option value="title" selected={data.filters.sort === 'title'}>A–Z</option>
+				<option value="cooked" selected={data.filters.sort === 'cooked'}>Recently cooked</option>
+				<option value="forgotten" selected={data.filters.sort === 'forgotten'}>Not cooked lately</option>
 			</select>
 			<button type="submit" class="search-btn">Search</button>
 			{#if hasFilters}
@@ -136,6 +139,7 @@
 						</div>
 						<div class="card-body">
 							<span class="card-title">{card.title || 'Untitled'}</span>
+							{#if card.lastCooked}<span class="cooked-ago">Cooked {relativeDay(card.lastCooked)}</span>{/if}
 						</div>
 					</a>
 					<form
@@ -173,6 +177,7 @@
 						</div>
 						<div class="list-body">
 							<div class="list-title">{card.title || 'Untitled'}</div>
+							{#if card.lastCooked}<span class="cooked-ago">Cooked {relativeDay(card.lastCooked)}</span>{/if}
 						</div>
 					</a>
 					<form
@@ -486,6 +491,14 @@
 		font-weight: 700;
 		letter-spacing: -0.01em;
 		line-height: 1.35;
+	}
+
+	.cooked-ago {
+		display: block;
+		margin-top: 0.25rem;
+		font-size: 0.78rem;
+		font-weight: 600;
+		color: #9a8f81;
 	}
 
 	/* Heart button positioned top-right of the card thumb */

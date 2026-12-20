@@ -5,6 +5,8 @@ import { getRecipe, getRecipeImages, getRecipeTags, setFavorite } from '$lib/ser
 import { renderMarkdown, renderInline } from '$lib/server/markdown';
 import { parseIngredients, parseInstructions } from '$lib/server/parse';
 import { listPlaylists, playlistIdsForRecipe } from '$lib/server/playlists';
+import { listCooks, cookStats } from '$lib/server/cookLog';
+import { recipeOnList } from '$lib/server/shopping';
 import { decodeId } from '$lib/ids';
 import { imageUrl } from '$lib/paths';
 
@@ -49,6 +51,9 @@ export const load: PageServerLoad = ({ params }) => {
 		})),
 		playlists: listPlaylists(db),
 		inPlaylists: playlistIdsForRecipe(db, id),
+		cooks: listCooks(db, id).map((c) => ({ ...c, noteHtml: renderMarkdown(c.note) })),
+		cookStats: cookStats(db, id),
+		onShoppingList: recipeOnList(db, id),
 		notesHtml: renderMarkdown(recipe.notes),
 		nutritionHtml: renderMarkdown(recipe.nutrition)
 	};
