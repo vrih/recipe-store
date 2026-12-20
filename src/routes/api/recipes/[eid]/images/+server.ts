@@ -23,9 +23,20 @@ function currentImages(id: string) {
 	return getRecipeImages(db, id).map((p, position) => ({ position, url: imageUrl(p) }));
 }
 
-/** Upload one or more images (multipart, field name `files`), appended at end. */
+/**
+ * Upload images, appended at the end. Either multipart (field name `files`, the
+ * web editor) or a single raw image body with an image/* Content-Type (native
+ * clients — a non-form content type also sidesteps the CSRF Origin check).
+ */
 export const POST: RequestHandler = async ({ params, request }) => {
 	const id = resolveId(params.eid);
+	if ((request.headers.get('content-type') ?? '').startsWith('image/')) {
+		const data = Buffer.from(await request.arrayBuffer());
+		if (data.length === 0) throw error(400, 'Empty image');
+		if (data.length > MAX_BYTES) throw error(413, 'Image too large');
+		await addRecipeImages(db, id, [data]);
+		return json({ images: currentImages(id) });
+	}
 	const form = await request.formData();
 	const files = form.getAll('files').filter((f): f is File => f instanceof File);
 
