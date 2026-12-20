@@ -49,6 +49,13 @@
 		if (res.ok) await goto('/playlists');
 	}
 
+	let shopState = $state<'idle' | 'busy' | 'added'>('idle');
+	async function addAllToShopping() {
+		shopState = 'busy';
+		const ok = await call('/api/shopping', 'POST', { playlistId: data.id });
+		shopState = ok ? 'added' : 'idle';
+	}
+
 	function runSearch(e: Event) {
 		e.preventDefault();
 		goto(`?q=${encodeURIComponent(search.trim())}`, { keepFocus: true, replaceState: true });
@@ -74,7 +81,12 @@
 	</div>
 
 	{#if data.recipes.length > 0}
-		<a class="start" href="/recipe/{data.recipes[0].eid}/cook?playlist={data.id}">▶ Start cooking</a>
+		<div class="pl-actions">
+			<a class="start" href="/recipe/{data.recipes[0].eid}/cook?playlist={data.id}">▶ Start cooking</a>
+			<button type="button" class="shop" onclick={addAllToShopping} disabled={shopState === 'busy'}>
+				{#if shopState === 'added'}✓ Added — <a href="/shopping">view list</a>{:else}🛒 Add all to shopping list{/if}
+			</button>
+		</div>
 		<ol class="recipes">
 			{#each data.recipes as r, i (r.eid)}
 				<li>
@@ -127,6 +139,9 @@
 	.rename { display: flex; gap: 0.5rem; flex: 1; }
 	.rename input, .searchrow input { flex: 1; font: inherit; padding: 0.5rem 0.8rem; border: 1px solid #e4dbcc; border-radius: 10px; background: #fff; }
 	.rename button[type='submit'], .searchrow button { font-weight: 700; padding: 0.5rem 1rem; border: none; border-radius: 10px; background: #2b2723; color: #fff; }
+	.pl-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: flex-start; }
+	.shop { font: inherit; font-size: 0.9rem; font-weight: 600; padding: 0.65rem 1.1rem; border-radius: 10px; border: 1px solid #e4dbcc; background: #fff; color: #2b2723; cursor: pointer; }
+	.shop a { color: #c0644a; }
 	.start { display: inline-flex; padding: 0.65rem 1.3rem; border-radius: 10px; background: #c0644a; color: #fff; text-decoration: none; font-weight: 700; box-shadow: 0 6px 18px rgba(192,100,74,0.28); margin-bottom: 1rem; }
 	.recipes, .results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 	.recipes li { display: flex; align-items: center; gap: 0.5rem; background: #fff; border: 1px solid #e9e1d4; border-radius: 12px; padding: 0.4rem 0.6rem 0.4rem 0.4rem; }

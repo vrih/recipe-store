@@ -109,6 +109,12 @@ describe('scaleIngredient — "a" / "an"', () => {
 		expect(scaleIngredient('a pinch of salt', 2)).toBe('2 pinch of salt');
 		expect(scaleIngredient('an onion, diced', 3)).toBe('3 onion, diced');
 	});
+
+	it('leaves words that merely start with "a" alone', () => {
+		expect(scaleIngredient('avocado, sliced', 2)).toBe('avocado, sliced');
+		expect(scaleIngredient('Apple juice', 3)).toBe('Apple juice');
+		expect(scaleIngredient('Anchovies, to taste', 2)).toBe('Anchovies, to taste');
+	});
 });
 
 // ── scaleIngredient — no leading quantity ────────────────────────────────

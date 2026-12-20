@@ -123,6 +123,38 @@ const MIGRATIONS = [
         updated_at INTEGER NOT NULL
       );
     `
+	},
+	{
+		name: '005_cook_log',
+		up: `
+      -- One row per time a recipe was actually cooked, with an optional
+      -- 1–5 rating and a free-text note ("too salty, halve the soy").
+      CREATE TABLE cook_log (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        cooked_at INTEGER NOT NULL,
+        rating    INTEGER CHECK (rating IS NULL OR rating BETWEEN 1 AND 5),
+        note      TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX cook_log_recipe ON cook_log(recipe_id, cooked_at DESC);
+    `
+	},
+	{
+		name: '006_shopping_list',
+		up: `
+      -- The household's shared shopping list. Each row is one raw ingredient
+      -- line (already scaled to the servings chosen when it was added);
+      -- duplicates are merged for display, not on write, so a recipe's lines
+      -- can be swapped out cleanly when it is re-added.
+      CREATE TABLE shopping_items (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        text       TEXT NOT NULL,
+        recipe_id  TEXT REFERENCES recipes(id) ON DELETE SET NULL,
+        checked    INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX shopping_items_recipe ON shopping_items(recipe_id);
+    `
 	}
 ] as const;
 
