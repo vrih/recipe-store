@@ -26,6 +26,10 @@ Mela is lovely, but your recipes shouldn't be trapped in one app. Recipe Store i
 
 🎄 **Playlists** — group recipes you're cooking together (Christmas dinner, say) and cook them side by side. Cook mode gets a tab bar to flick between the recipes, with a running-timer badge on each tab, and the timer strip shows every timer across the whole playlist.
 
+📝 **Remembers what you've cooked** — hit **✓ Finish** in cooking mode (or **I cooked this** on a recipe) to log it with an optional star rating and a note ("too salty, halve the soy"). Each recipe shows how often and how recently you've made it, cards say "Cooked 3 weeks ago", and you can sort the library by *Recently cooked* or *Not cooked lately* to rediscover old favourites.
+
+🛒 **Builds your shopping list** — add a recipe (at the servings you've picked) or a whole playlist, and Hearth merges duplicates ("2 onions" + "1 onion" → 3), sums matching units, and groups everything by aisle. Tick things off as you shop, add extras by hand, and share or copy the list into Reminders or a supermarket app. The list is shared across every device in the house.
+
 📲 **Installs as an app** — it's a PWA, so you can add it to a phone or tablet home screen and run it full-screen, with the app shell cached for a quick launch. Timer notifications work best once installed (on iOS, adding to the Home Screen is required for notifications to fire).
 
 🌐 **Imports from the web** — paste a recipe URL and it reads the page's structured data (with a Claude-powered fallback for messy pages). If a site blocks automated access, paste the page source and it'll read the recipe straight out of that.

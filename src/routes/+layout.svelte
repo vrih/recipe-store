@@ -19,6 +19,7 @@
 				<a href="/cooking" class="cooking">🍳 Cooking ({data.cookingCount})</a>
 			{/if}
 			<a href="/playlists">Playlists</a>
+			<a href="/shopping">Shopping{data.shoppingCount > 0 ? ` (${data.shoppingCount})` : ''}</a>
 			<a href="/recipe/new">New</a>
 			<a href="/import">Import</a>
 			<a href="/settings">Settings</a>

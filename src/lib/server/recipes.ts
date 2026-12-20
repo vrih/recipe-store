@@ -28,14 +28,21 @@ export interface RecipeCard {
 	favorite: boolean;
 	want_to_cook: boolean;
 	thumb: string | null;
+	/** When it was last cooked (from the cook log), or null if never. */
+	last_cooked: number | null;
 }
 
-export type SortKey = 'created' | 'updated' | 'title';
+export type SortKey = 'created' | 'updated' | 'title' | 'cooked' | 'forgotten';
 
 const SORT_SQL: Record<SortKey, string> = {
 	created: 'r.created_at DESC',
 	updated: 'r.updated_at DESC',
-	title: 'r.title COLLATE NOCASE ASC'
+	title: 'r.title COLLATE NOCASE ASC',
+	// Most recently cooked first; never-cooked recipes last.
+	cooked: 'last_cooked IS NULL, last_cooked DESC, r.title COLLATE NOCASE ASC',
+	// Cooked before but not for the longest time first ("haven't made this in ages");
+	// never-cooked recipes last.
+	forgotten: 'last_cooked IS NULL, last_cooked ASC, r.title COLLATE NOCASE ASC'
 };
 
 /** First image path for a recipe (position 0), used to derive the thumbnail. */
@@ -60,6 +67,7 @@ export interface SearchParams {
 
 type CardRow = Pick<RecipeRow, 'id' | 'title' | 'favorite' | 'want_to_cook'> & {
 	img: string | null;
+	last_cooked: number | null;
 };
 
 function toCards(rows: CardRow[]): RecipeCard[] {
@@ -68,7 +76,8 @@ function toCards(rows: CardRow[]): RecipeCard[] {
 		title: r.title,
 		favorite: !!r.favorite,
 		want_to_cook: !!r.want_to_cook,
-		thumb: r.img ? thumbPathFor(r.img) : null
+		thumb: r.img ? thumbPathFor(r.img) : null,
+		last_cooked: r.last_cooked
 	}));
 }
 
@@ -139,7 +148,8 @@ export function searchRecipeCards(db: Database.Database, p: SearchParams): Recip
 
 	const sql = `
     SELECT r.id, r.title, r.favorite, r.want_to_cook,
-           (SELECT path FROM recipe_images WHERE recipe_id = r.id ORDER BY position LIMIT 1) AS img
+           (SELECT path FROM recipe_images WHERE recipe_id = r.id ORDER BY position LIMIT 1) AS img,
+           (SELECT MAX(cooked_at) FROM cook_log WHERE recipe_id = r.id) AS last_cooked
     FROM recipes r
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
     ORDER BY ${SORT_SQL[sort]}

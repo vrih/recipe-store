@@ -5,7 +5,7 @@ import { searchRecipeCards, listTags, setFavorite, type SortKey } from '$lib/ser
 import { encodeId, decodeId } from '$lib/ids';
 import { imageUrl } from '$lib/paths';
 
-const SORTS: SortKey[] = ['created', 'updated', 'title'];
+const SORTS: SortKey[] = ['created', 'updated', 'title', 'cooked', 'forgotten'];
 
 /** Recipes per page. A "Load more" link bumps `offset` by this amount. */
 const PAGE_SIZE = 60;
@@ -44,7 +44,8 @@ export const load: PageServerLoad = ({ url }) => {
 		title: c.title,
 		favorite: c.favorite,
 		want_to_cook: c.want_to_cook,
-		thumb: c.thumb ? imageUrl(c.thumb) : null
+		thumb: c.thumb ? imageUrl(c.thumb) : null,
+		lastCooked: c.last_cooked
 	}));
 
 	return {

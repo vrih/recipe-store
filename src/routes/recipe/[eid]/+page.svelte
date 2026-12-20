@@ -4,6 +4,8 @@
 	import { page } from '$app/state';
 	import { detectTimes } from '$lib/times';
 	import { scaleIngredient } from '$lib/scaleIngredient';
+	import { relativeDay } from '$lib/relativeDay';
+	import LogCookDialog from '$lib/components/LogCookDialog.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -57,6 +59,30 @@
 		if (res.ok) await invalidateAll();
 	}
 
+	// Cook history
+	let logOpen = $state(false);
+	const dateFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+	const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
+
+	async function deleteCook(id: number) {
+		if (!confirm('Remove this entry from the cook history?')) return;
+		const res = await fetch(`/api/recipes/${page.params.eid}/cooks/${id}`, { method: 'DELETE' });
+		if (res.ok) await invalidateAll();
+	}
+
+	// Shopping list
+	let shopState = $state<'idle' | 'busy' | 'added'>('idle');
+	async function addToShopping() {
+		shopState = 'busy';
+		const res = await fetch('/api/shopping', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ recipes: [{ eid: page.params.eid, scale }] })
+		});
+		shopState = res.ok ? 'added' : 'idle';
+		if (res.ok) await invalidateAll();
+	}
+
 	// Detect timers in each step.
 	const stepTimers = $derived.by(() => {
 		const map = new Map<string, ReturnType<typeof detectTimes>>();
@@ -70,6 +96,8 @@
 <svelte:head>
 	<title>{data.title || 'Recipe'} — Hearth</title>
 </svelte:head>
+
+<LogCookDialog eid={page.params.eid ?? ''} title={data.title} bind:open={logOpen} onlogged={invalidateAll} />
 
 <div class="wrap">
 	<div class="topbar">
@@ -101,6 +129,15 @@
 				</div>
 			{/if}
 			<h1>{data.title || 'Untitled'}</h1>
+			{#if data.cookStats.count > 0 && data.cookStats.lastCookedAt}
+				<p class="cook-summary">
+					Cooked {data.cookStats.count === 1 ? 'once' : `${data.cookStats.count} times`}
+					· last {relativeDay(data.cookStats.lastCookedAt)}
+					{#if data.cookStats.avgRating !== null}
+						· <span class="avg-stars" title="Average rating">★ {data.cookStats.avgRating.toFixed(1)}</span>
+					{/if}
+				</p>
+			{/if}
 			{#if data.textHtml}
 				<div class="overview">{@html data.textHtml}</div>
 			{/if}
@@ -132,6 +169,14 @@
 				{/each}
 				<option value="new">New playlist…</option>
 			</select>
+			{#if data.ingredients.some((i) => i.type === 'item')}
+				<button type="button" class="side-btn" onclick={addToShopping} disabled={shopState === 'busy'}>
+					{#if shopState === 'added'}✓ Added — <a href="/shopping">view list</a>
+					{:else if data.onShoppingList}🛒 Update shopping list{scale !== 1 ? ` (×${+scale.toFixed(2)})` : ''}
+					{:else}🛒 Add to shopping list{scale !== 1 ? ` (×${+scale.toFixed(2)})` : ''}{/if}
+				</button>
+			{/if}
+			<button type="button" class="side-btn" onclick={() => (logOpen = true)}>✓ I cooked this</button>
 		</div>
 	</div>
 
@@ -238,6 +283,24 @@
 		</section>
 	{/if}
 
+	{#if data.cooks.length > 0}
+		<section class="extras history">
+			<h2>Cook history</h2>
+			<ul>
+				{#each data.cooks as c (c.id)}
+					<li>
+						<div class="h-top">
+							<span class="h-date" title={relativeDay(c.cookedAt)}>{dateFmt.format(c.cookedAt)}</span>
+							{#if c.rating}<span class="h-stars" aria-label="{c.rating} out of 5">{stars(c.rating)}</span>{/if}
+							<button type="button" class="h-del" onclick={() => deleteCook(c.id)} aria-label="Remove entry">×</button>
+						</div>
+						{#if c.noteHtml}<div class="h-note">{@html c.noteHtml}</div>{/if}
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
 	{#if data.link}
 		<p class="source">Source: <a href={data.link} target="_blank" rel="noopener noreferrer">{data.link}</a></p>
 	{/if}
@@ -287,6 +350,21 @@
 	}
 	.btn-outline:hover { background: #f4e8e0; }
 
+	.side-btn { display: block; width: 100%; text-align: left; font: inherit; font-size: 0.85rem; font-weight: 600; margin-top: 0.5rem; padding: 0.45rem 0.6rem; border: 1px solid #e4dbcc; border-radius: 10px; background: #fff; color: #6e665c; cursor: pointer; }
+	.side-btn:hover { background: #f4e8e0; color: #2b2723; }
+	.side-btn a { color: #c0644a; }
+	.cook-summary { margin: 0.35rem 0 0; font-size: 0.9rem; font-weight: 600; color: #9a8f81; }
+	.avg-stars { color: #d99a2b; }
+	.history ul { list-style: none; padding: 0; margin: 0; }
+	.history li { padding: 0.75rem 0; border-top: 1px solid #efe7da; }
+	.history li:first-child { border-top: none; }
+	.h-top { display: flex; align-items: center; gap: 0.75rem; }
+	.h-date { font-weight: 700; }
+	.h-stars { color: #d99a2b; letter-spacing: 0.05em; }
+	.h-del { margin-left: auto; background: none; border: none; font-size: 1.2rem; color: #b8ad9e; cursor: pointer; padding: 0.2rem 0.5rem; }
+	.h-del:hover { color: #b3402a; }
+	.h-note { color: #4a443d; font-size: 0.95rem; }
+	.h-note :global(p) { margin: 0.35rem 0 0; }
 	.pl-select { font: inherit; font-size: 0.85rem; font-weight: 600; margin-top: 0.5rem; padding: 0.45rem 0.6rem; border: 1px solid #e4dbcc; border-radius: 10px; background: #fff; color: #6e665c; }
 	.btn-cook {
 		display: inline-flex;

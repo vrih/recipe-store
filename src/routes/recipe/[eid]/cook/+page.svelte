@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
+	import LogCookDialog from '$lib/components/LogCookDialog.svelte';
 	import { detectTimes } from '$lib/times';
 	import TimerTray from '$lib/components/TimerTray.svelte';
 	import TimerChip from '$lib/components/TimerChip.svelte';
@@ -147,6 +148,14 @@
 		}
 	}
 
+	// Finishing: log the cook (which also ends the session), then move on — to the
+	// next recipe in the playlist if there is one, otherwise back out.
+	let logOpen = $state(false);
+	async function afterLogged() {
+		if (data.playlist && nextRecipe) await goto(plHref(nextRecipe.eid));
+		else await goto(data.playlist ? `/playlists/${data.playlist.id}` : `/recipe/${data.eid}`);
+	}
+
 	async function reset() {
 		const optimistic: Record<string, boolean> = {};
 		for (const id of done) optimistic[id] = false;
@@ -185,6 +194,7 @@
 					</div>
 				{/if}
 				<button type="button" class="reset-btn" onclick={reset}>Reset</button>
+				<button type="button" class="reset-btn finish-btn" onclick={() => (logOpen = true)}>✓ Finish</button>
 				<a class="exit-btn" href="/" title="Browse recipes without ending this one — it stays under Cooking in the nav">⌂ Recipes</a>
 				<a class="exit-btn" href={data.playlist ? `/playlists/${data.playlist.id}` : `/recipe/${data.eid}`}>Exit</a>
 			</div>
@@ -332,12 +342,17 @@
 						{/if}
 					{/each}
 					{#if allDone}
-						<li class="all-done">Nicely done — everything's complete! 🎉</li>
+						<li class="all-done">
+							Nicely done — everything's complete! 🎉
+							<button type="button" class="log-cta" onclick={() => (logOpen = true)}>Log it &amp; finish</button>
+						</li>
 					{/if}
 				</ol>
 			</section>
 		{/if}
 	</div>
+
+	<LogCookDialog eid={data.eid} title={data.title} bind:open={logOpen} showDate={false} onlogged={afterLogged} />
 
 	<!-- Full timer management tray (favorites, custom timers) -->
 	<TimerTray recipeEid={data.eid} favorites={data.favorites} showRunning={false} />
@@ -473,6 +488,8 @@
 		transition: background 0.12s;
 	}
 	.reset-btn:hover { background: #f6f1e9; }
+	.finish-btn { color: #c0644a; border-color: #e8c9bd; }
+	.log-cta { display: block; margin: 1rem auto 0; font: inherit; font-weight: 700; font-size: 0.95rem; padding: 0.7rem 1.4rem; border: none; border-radius: 10px; background: #c0644a; color: #fff; cursor: pointer; box-shadow: 0 6px 18px rgba(192,100,74,0.28); }
 
 	.exit-btn {
 		display: inline-flex;

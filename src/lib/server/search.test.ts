@@ -116,3 +116,40 @@ describe('listTags', () => {
 		expect(tags.find((t) => t.name === 'Baking')?.count).toBe(1);
 	});
 });
+
+describe('searchRecipeCards — cooked sorts', () => {
+	function idOf(title: string): string {
+		return (db.prepare('SELECT id FROM recipes WHERE title = ?').get(title) as { id: string }).id;
+	}
+	function cook(title: string, at: number) {
+		db.prepare('INSERT INTO cook_log (recipe_id, cooked_at) VALUES (?, ?)').run(idOf(title), at);
+	}
+
+	beforeEach(() => {
+		cook('Beef Stew', 100);
+		cook('Beef Stew', 300);
+		cook('Carrot Soup', 200);
+	});
+
+	it('exposes the last cooked time on cards', () => {
+		const stew = searchRecipeCards(db, {}).find((c) => c.title === 'Beef Stew')!;
+		expect(stew.last_cooked).toBe(300);
+		expect(searchRecipeCards(db, { q: 'choc' })[0].last_cooked).toBeNull();
+	});
+
+	it('sorts recently cooked first, never-cooked last', () => {
+		expect(searchRecipeCards(db, { sort: 'cooked' }).map((c) => c.title)).toEqual([
+			'Beef Stew',
+			'Carrot Soup',
+			'Chocolate Cake'
+		]);
+	});
+
+	it('sorts longest-ago first for "not cooked lately", never-cooked last', () => {
+		expect(searchRecipeCards(db, { sort: 'forgotten' }).map((c) => c.title)).toEqual([
+			'Carrot Soup',
+			'Beef Stew',
+			'Chocolate Cake'
+		]);
+	});
+});

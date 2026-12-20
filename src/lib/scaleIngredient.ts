@@ -30,8 +30,8 @@ const FRAC_CHARS = FRAC_MAP.map(([c]) => c).join('');
 //  4 – integer + unicode frac     "1½"
 //  5 – unicode fraction alone     "½"
 //  6 – plain integer              "2"
-//  7 – indefinite article         "a" / "an"
-const NUM_PAT = `(\\d+\\s+\\d+\\/\\d+)|(\\d+\\/\\d+)|(\\d+\\.\\d+)|(\\d+[${FRAC_CHARS}])|(${FRAC_CHARS.split('').join('|')})|(\\d+)|(an?)`;
+//  7 – indefinite article         "a" / "an" (only as a whole word: not "apple")
+const NUM_PAT = `(\\d+\\s+\\d+\\/\\d+)|(\\d+\\/\\d+)|(\\d+\\.\\d+)|(\\d+[${FRAC_CHARS}])|(${FRAC_CHARS.split('').join('|')})|(\\d+)|(an?(?=\\s))`;
 
 // ── Range separator ────────────────────────────────────────────────────────
 const RANGE_SEP_PAT = `\\s*[-–—]\\s*|\\s+(?:to|or)\\s+`;
@@ -141,4 +141,21 @@ export function scaleIngredient(line: string, scale: number): string {
 	// Re-attach with the same leading whitespace/spacing the original had
 	// (m[0] may have trailing spaces that we included in `rest` offset)
 	return scaledQty + (rest.length ? ' ' + rest : '');
+}
+
+/**
+ * Split a line into its leading quantity and the rest, e.g.
+ * "2–3 large onions" → { qty: 3, rest: "large onions" }. Ranges resolve to the
+ * upper bound (what you'd want to buy). Returns null when there's no quantity.
+ */
+export function parseLeadingQuantity(line: string): { qty: number; rest: string } | null {
+	const m = line.trim().match(LEADING_QTY_RE);
+	if (!m) return null;
+	const qtyStr = m[1];
+	const rangeSepRe = /\s*[-–—]\s*|\s+(?:to|or)\s+/i;
+	const idx = qtyStr.search(rangeSepRe);
+	const qty = idx >= 0 ? parseToken(qtyStr.slice(idx).replace(rangeSepRe, '')) : parseToken(qtyStr);
+	const rest = line.trim().slice(m[0].length);
+	if (!rest || !(qty > 0)) return null;
+	return { qty, rest };
 }
